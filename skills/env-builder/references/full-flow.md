@@ -8,7 +8,21 @@ Identify from the user's request: UVC/VIP, agent, driver, monitor, sequencer, se
 
 ## Step 2: Requirements Clarification
 
-Read `references/requirements-template.md`. Ask questions filtered by component type. Ask 3-5 at a time, wait for answers.
+Ask questions filtered by component type. Ask 3-5 at a time, wait for answers.
+
+Core questions:
+1. Component type? (UVC / agent / driver / monitor / scoreboard / SV package)
+2. Protocol/interface?
+3. Transaction — exists or create?
+4. Usage? (standalone / SoC / reusable library)
+5. Multi-instance?
+6. Public API — how to instantiate?
+7. Config knobs?
+8. UVM phases? TLM ports?
+9. Error handling?
+10. Completion criteria? Simulator? (VCS / Xcelium / Questa)
+
+UVC-specific: Scoreboard? Coverage? Error scenarios? Backdoor?
 
 **Do NOT proceed until requirements are clear.** If user says "just do it", ask at minimum:
 - What is the public API?
@@ -33,13 +47,23 @@ After generation: read the generated files, analyze structure and style.
 
 ## Step 4: Write Spec
 
-Read `references/spec-template.md`. Produce spec covering: goals/non-goals, public API, architecture, data flow, UVM phase behavior, config knobs, error handling, verification strategy.
+Produce spec with these sections:
+- **Overview** — what and why (one paragraph)
+- **Goals / Non-Goals**
+- **Public API** — class hierarchy, instantiation example, config knobs table, TLM ports table
+- **Architecture** — internal structure and data flow
+- **UVM Phase Behavior** table (phase → action)
+- **Error Handling** table (scenario → action → severity)
+- **Verification Strategy** table (behavior → method → level)
 
 Present to user for approval.
 
 ## Step 5: Write Plan
 
-Read `references/plan-template.md`. Produce plan with: file list, implementation steps, verification method per step, risk points, review checkpoints.
+Produce plan with:
+- **Files** table (file / action / description)
+- **Steps** — each with: what, files, verification level, implement/verify checklist
+- **Risks** table (risk → impact → mitigation)
 
 Present to user for approval.
 
@@ -59,23 +83,18 @@ Non-runnable environment: report honestly what was verified and what was not.
 
 ## Step 7: Implement
 
-One logical unit at a time. Verify each step before next. Follow UVM Cookbook practices.
+Implement one component at a time. After each: compile (L0). After all: elaborate (L1) if simulator available. Follow the verification level from Step 6.
 
-## Step 8: Review Agent
+## Step 8: Review
 
-Read `references/review-agent-prompt.md` for the sub-agent prompt template.
-
-Spawn a review sub-agent: fill in `{file_list}` with all generated/modified file paths, call Agent tool with the filled prompt.
-
-The sub-agent will read shared knowledge files and return structured findings.
-
-After sub-agent returns:
-- **pass / pass-with-nits** → proceed to Step 9
-- **changes-required** → fix blocking findings, re-spawn review-agent (max 2 re-reviews)
-- **blocked** → report to user, wait for decision
+Read `references/review-step.md`. Follow the review process there.
 
 ## Step 9: Convergence
 
-Check: all spec requirements met? minimum verification level? review pass? no blocking findings?
+All four must hold:
+1. Every spec requirement has a corresponding implementation
+2. Minimum verification level from Step 6 achieved
+3. Review verdict is pass or pass-with-nits
+4. Zero blocking findings remain
 
-Small fixes → auto-fix. Large issues → ask user. Blockers → stop and ask.
+If any fails: small fixes → auto-fix. Large issues → ask user. Blockers → stop and ask.

@@ -16,12 +16,10 @@ Create completion plan following uvc_gen's template style. Define verification f
 
 Add missing components. Extend existing functionality. Maintain style consistency.
 
-## Step 4: Review Agent
+## Step 4: Review
 
-Read `references/review-agent-prompt.md`. Spawn review sub-agent with all modified file paths.
-
-Sub-agent returns findings → fix changes-required → re-review if needed (max 2 rounds).
+Read `references/review-step.md`. Follow the review process there.
 
 ## Step 5: Verify & Deliver
 
-Compile check (L0). If simulator available: elaborate (L1), smoke test (L2). Report what was verified.
+Compile check (L0) — must pass. If simulator available: elaborate (L1) — must pass, smoke test (L2). Report exactly which levels passed and which were skipped (with reason).

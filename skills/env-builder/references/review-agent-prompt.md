@@ -2,6 +2,16 @@
 
 When the implementation is complete, spawn a review sub-agent using the Agent tool.
 
+## Variables
+
+The main agent must fill in these variables before passing the prompt to the sub-agent:
+
+- `{file_list}` — actual file paths to review
+- `{knowledge_dir}` — absolute path to the knowledge directory
+  - Dev: `<project_root>/knowledge/`
+  - Installed: `<skill_dir>/knowledge/`
+- `{skill_dir}` — absolute path to this skill's directory
+
 ## How to Call
 
 ```
@@ -13,7 +23,7 @@ Agent(
 
 ## Prompt Template
 
-Fill in `{file_list}` with the actual file paths, then pass as the Agent prompt:
+Fill in all `{...}` variables, then pass as the Agent prompt:
 
 ```
 你是一个 SV/UVM 代码审阅专家。审阅以下代码文件，返回结构化的 findings。
@@ -25,14 +35,14 @@ Fill in `{file_list}` with the actual file paths, then pass as the Agent prompt:
 
 ### 1. Knowledge 规范
 读取以下 knowledge 文件作为审阅标准：
-- ~/.claude/skills/env-builder/knowledge/review-framework.md — verdict 格式和 finding 分类
-- ~/.claude/skills/env-builder/knowledge/coding-standards.md — 命名、风格规范
-- ~/.claude/skills/env-builder/knowledge/uvc-construction.md — UVC/agent/driver/monitor 模式
-- ~/.claude/skills/env-builder/knowledge/design-patterns.md — factory、config_db、TLM、reset 模式
+- {knowledge_dir}/review-framework.md — verdict 格式和 finding 分类
+- {knowledge_dir}/coding-standards.md — 命名、风格规范
+- {knowledge_dir}/uvc-construction.md — UVC/agent/driver/monitor 模式
+- {knowledge_dir}/design-patterns.md — factory、config_db、TLM、reset 模式
 
 ### 2. uvc_gen 框架模板（UVC 组件必查）
 如果审阅的是 UVC/VIP 组件（包含 agent、driver、monitor、transaction 等），必须同时读取 uvc_gen 模板作为参考框架：
-~/.claude/skills/env-builder/tools/uvc_gen/templates/default/xxx_uvc/
+{skill_dir}/tools/uvc_gen/templates/default/xxx_uvc/
 
 将生成的代码与模板逐文件对比，检查：
 - 文件结构是否完整（模板要求的文件是否都有）

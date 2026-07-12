@@ -30,11 +30,9 @@ RED → write failing test. GREEN → minimal code to pass. VERIFY → run verif
 
 One test → one fix → verify → repeat.
 
-## Step 5: Review Agent
+## Step 5: Review
 
-Read `references/review-agent-prompt.md`. Spawn review sub-agent with all modified file paths.
-
-Sub-agent returns findings → fix changes-required → re-review if needed (max 2 rounds).
+Read `references/review-step.md`. Follow the review process there.
 
 ## Step 6: Verify Completion
 

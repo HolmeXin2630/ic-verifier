@@ -10,11 +10,11 @@ Read target files and any available spec/documentation.
 
 ## Step 2: Review
 
-Read these knowledge files as needed:
-- `knowledge/review-framework.md` — verdict format and finding categories
-- `knowledge/coding-standards.md` — naming, style, **interface/modport rules**
-- `knowledge/uvc-construction.md` — UVC/agent/driver/monitor patterns
-- `knowledge/design-patterns.md` — factory, config_db, TLM, reset
+Read these knowledge files as needed (resolve paths per SKILL.md `## Knowledge`):
+- `{knowledge_dir}/review-framework.md` — verdict format and finding categories
+- `{knowledge_dir}/coding-standards.md` — naming, style, **interface/modport rules**
+- `{knowledge_dir}/uvc-construction.md` — UVC/agent/driver/monitor patterns
+- `{knowledge_dir}/design-patterns.md` — factory, config_db, TLM, reset
 
 Review against: UVM methodology, coding standards, API design, verification completeness.
 
@@ -54,68 +54,17 @@ Output: Verdict (pass/pass-with-nits/changes-required/blocked) + findings per ca
 
 ## Step 3: Generate Annotation HTML
 
-Read the template file: `references/review-annotation-template.html`
+Read `references/review-annotation-template.html` as the base template.
 
-For each finding, generate the HTML block below. Replace placeholders:
+For each finding, generate an HTML block following the template's `.finding` pattern (severity, category, title, location, issue, why, fix). Replace template placeholders (`{{UVC_NAME}}`, `{{FINDING_COUNT}}`, `{{VERDICT}}`, `{{FINDINGS_HTML}}`) with actual values.
 
-```html
-<div class="finding" data-id="{{ID}}" data-title="{{TITLE}}">
-    <div class="finding-header">
-        <span class="severity {{SEVERITY_CLASS}}">{{SEVERITY}}</span>
-        <span class="category">{{CATEGORY}}</span>
-        <span class="title">{{TITLE}}</span>
-        <span class="count">{{FILE}}:{{LINE}}</span>
-    </div>
-    <div class="finding-body">
-        <div class="detail">
-            <strong>Location:</strong> {{LOCATION}}<br>
-            <strong>Issue:</strong> {{ISSUE}}<br>
-            <strong>Why:</strong> {{WHY}}<br>
-            <strong>Fix:</strong> {{FIX}}
-        </div>
-        <div class="annotation">
-            <label>动作</label>
-            <div class="btn-group">
-                <button class="btn" data-action="fix" onclick="setAction(this)">🔧 Fix</button>
-                <button class="btn" data-action="skip" onclick="setAction(this)">⏭️ Skip</button>
-                <button class="btn" data-action="defer" onclick="setAction(this)">⏳ Defer</button>
-                <button class="btn" data-action="discuss" onclick="setAction(this)">💬 Discuss</button>
-                <button class="btn" data-action="disagree" onclick="setAction(this)">❌ Disagree</button>
-            </div>
-            <label>备注</label>
-            <textarea class="comment" placeholder="补充说明..."></textarea>
-        </div>
-    </div>
-</div>
-```
+Save to `<uvc_path>/review_annotations.html`.
 
-Severity mapping:
-- blocking → `severity blocking`, label "Blocking"
-- non-blocking → `severity non-blocking`, label "Non-Blocking"
-- info → `severity info`, label "Info"
-
-In the template HTML, replace:
-- `{{UVC_NAME}}` → UVC/component name
-- `{{FINDING_COUNT}}` → total number of findings
-- `{{VERDICT}}` → initial verdict
-- `{{FINDINGS_HTML}}` → concatenation of all finding HTML blocks
-
-Add this script block before `</script>` to handle action button clicks:
-
-```javascript
-function setAction(btn) {
-    btn.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-}
-```
-
-Save the generated HTML to the target UVC directory: `<uvc_path>/review_annotations.html`
-
-**IMPORTANT:** After saving the HTML file, tell the user:
-1. The file path
-2. Open it in a browser, annotate each finding (Fix/Skip/Defer/Discuss/Disagree + comments)
-3. Click "💾 导出为 review.md" — it will save `review.md` to the same directory as the HTML
-4. After exporting, tell Claude to read the review.md for the next step
+After saving, tell the user:
+1. File path
+2. Open in browser, annotate each finding (Fix/Skip/Defer/Discuss/Disagree)
+3. Click "导出为 review.md" to export
+4. After export, tell Claude to read review.md
 
 ## Step 4: Report
 

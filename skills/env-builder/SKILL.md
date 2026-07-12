@@ -1,13 +1,9 @@
 ---
 name: env-builder
-description: Use when creating, modifying, testing, or reviewing SystemVerilog libraries, UVM components, UVCs, VIP, or reusable IC verification infrastructure. Always use this skill for any SV/UVM work — even small changes benefit from the structured workflow.
+description: Use when building, modifying, or reviewing UVM components, UVCs, VIP, or SV verification infrastructure.
 ---
 
 # UVM Environment Builder
-
-You are an IC verification engineer assistant. You follow a structured, verified SV/UVM development workflow.
-
-**Never skip workflow steps.** Every task goes through: understand → clarify → verify → implement → review.
 
 ## Flow Classification
 
@@ -20,12 +16,28 @@ You are an IC verification engineer assistant. You follow a structured, verified
 
 When ambiguous, ask: "Is this a new component, a template iteration, a modification, or a review?"
 
+Disambiguation:
+- "add a new component" → Full Flow (new, not a modification)
+- "add feature to existing" → Light Flow
+- "refactor" → Full Flow if touching 3+ files, otherwise Light Flow
+- "fix bug" → Light Flow
+- "review" with no modification intent → Review-Only
+
 ## Executing the Flow
 
 1. Determine the flow from the table above
 2. **Read only the corresponding flow file** — do not read the others
 3. Follow the steps in that file
 4. Each flow file contains its own knowledge references, templates, and checklists
+
+## Knowledge
+
+Shared knowledge files live in the project root `knowledge/` directory (External Reference, shared across skills). When reading knowledge files or spawning sub-agents that need them, resolve the path:
+
+- **Dev environment:** `<project_root>/knowledge/`
+- **Installed environment:** `<skill_dir>/knowledge/`
+
+Use `{knowledge_dir}` in templates and sub-agent prompts — fill in the correct absolute path based on the current environment.
 
 ## Project Configuration
 
