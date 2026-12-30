@@ -4,7 +4,7 @@
 
 Review output starts with a verdict:
 
-- **pass**: No blocking issues, ready to ship
+- **pass**: No blocking issues in the reviewed scope. Report simulation evidence separately.
 - **pass-with-nits**: Minor suggestions, non-blocking
 - **changes-required**: Blocking issues found, must fix before completion
 - **blocked**: Cannot proceed without user decision (missing spec, ambiguous requirement)
@@ -15,9 +15,9 @@ Review output starts with a verdict:
 Issues that will cause simulation failures, data corruption, or protocol violations.
 
 **必须检查的阻塞性问题：**
-- Interface/Modport 使用违规（见下方详细说明）
+- 接口信号方向、采样时序或驱动冲突
 - 协议违规
-- 信号驱动冲突
+- 事务丢失、覆盖或重复匹配
 - 死锁风险
 
 ### Methodology Issues
@@ -61,55 +61,21 @@ Each finding must include:
 
 The reviewer applies the following checks (domain-specific checks are in each skill's references):
 
-### 必须检查的项目（缺一不可）
+### 必须检查的项目
 
-#### 1. Interface/Modport 使用规范 (Blocking)
-**规则：整个验证环境中禁止出现 modport，只能使用 clocking block。**
+#### 1. Interface 与采样时序
 
-检查项：
-- [ ] Interface 定义中**禁止出现 modport**
-- [ ] UVM 类（driver/monitor/sequencer/scoreboard）中**禁止使用 modport**
-- [ ] 只能使用 clocking block 访问信号
-- [ ] Virtual interface 声明不带 modport：`virtual my_if vif` ✓，`virtual my_if.master vif` ✗
-- [ ] 通过 `vif.cb.signal` 访问信号，不是 `vif.modport.signal`
+- [ ] 按协议逐项核对采样沿、驱动沿、clocking block 的 skew 和信号方向。
+- [ ] 检查多驱动、竞争、复位和接口类型不匹配。存在这些正确性问题时阻塞交付。
+- [ ] 本仓库的 UVC 模板约定只用 clocking block 访问信号，不声明 modport。
+      评审已有项目时先读取其约定。仅凭 modport 出现不能推断存在竞争。
 
-**Why it matters:**
-- Clocking block 提供时序同步（input/output skew），modport 不提供
-- Clocking block 保证信号采样和驱动在正确的时钟沿，避免竞争
-- Modport 仅用于 RTL 模块之间的接口约束，验证环境中不需要
+#### 2. UVC 框架符合性
 
-**违规示例：**
-```systemverilog
-// ❌ 错误：interface 中定义了 modport
-interface my_if;
-    modport master (...);  // 违规！
-endinterface
-
-// ❌ 错误：UVM 类中使用了 modport
-class my_driver extends uvm_driver;
-    virtual my_if.master vif;  // 违规！
-endclass
-
-// ✓ 正确：interface 中只有 clocking block
-interface my_if;
-    clocking master_cb (...);  // 正确
-    clocking monitor_cb (...); // 正确
-endinterface
-
-// ✓ 正确：UVM 类中使用 clocking block
-class my_driver extends uvm_driver;
-    virtual my_if vif;  // 正确
-    // 通过 vif.master_cb 访问信号
-endclass
-```
-
-#### 2. UVC 框架符合性 (Methodology)
-检查项：
-- [ ] Driver/Monitor 使用 `run()` 方法，不是 `run_phase`
-- [ ] VIF 通过 config 对象传递，不是直接声明
-- [ ] Analysis port 命名为 `broadcaster`，在 `new()` 中创建
-- [ ] Agent 只有 build_phase/connect_phase，无 run_phase（driver/monitor 自管理生命周期）
-- [ ] 使用 `extern` 声明分离接口和实现
+- [ ] 验证 driver 和 monitor 的任务确实被当前基类和 phase 调度。
+- [ ] 对采用本模板的项目，检查 `run()`、通过 config 传递 VIF、在构造函数创建
+      `broadcaster`、agent 不管理 run phase 及 `extern` 声明约定。
+- [ ] 对其他环境，根据项目规则检查生命周期、配置和 TLM 连接，分别报告风格和正确性问题。
 
 #### 3. UVM 方法论 (Methodology)
 检查项：
@@ -130,12 +96,12 @@ endclass
 
 5. Transaction lifecycle safe (copy/clone/randomize)
 6. Driver/monitor/sequencer responsibilities separated
-7. Scoreboard can observe correct behavior
+7. Scoreboard matching keys, outstanding limits, ordering, snapshots and reset policy agree with the protocol. Test loss, duplication, allowed reordering and end-of-test leftovers.
 8. API is usable and stable
 9. Verification coverage defined
 10. No race conditions or implicit timing assumptions
 11. **Assertion verification** (if assertions are present):
     - Assertions use proper timing conditions
-    - Assertions are tested and verified to work
+    - Positive and negative controls demonstrate assertion activity and error reporting
     - Verification script checks for assertion errors
     - No false passes due to assertion error reporting

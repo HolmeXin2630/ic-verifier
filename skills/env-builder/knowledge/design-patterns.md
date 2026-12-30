@@ -165,7 +165,7 @@ endfunction
 
 ### Dependency Injection Within UVM Hierarchy
 
-Reference: [uvc_gen environment template](https://github.com/HolmeXin2630/uvc_gen/blob/master/templates/default/xxx_uvc/xxx_environment.sv)
+Reference: [uvc_gen environment template](https://github.com/HolmeXin2630/uvc_gen/blob/main/templates/default/xxx_uvc/xxx_environment.sv)
 
 ```systemverilog
 // ✅ DO: env_cfg holds agt_cfg[], env injects into agents
@@ -243,9 +243,9 @@ virtual function void connect_phase(uvm_phase phase);
     // → Scoreboard checks
     // → Coverage collects
     // → Logger records
-    agent.mon.ap.connect(scoreboard.analysis_export);
-    agent.mon.ap.connect(coverage.analysis_export);
-    agent.mon.ap.connect(logger.analysis_export);
+    agent.mon.broadcaster.connect(scoreboard.analysis_export);
+    agent.mon.broadcaster.connect(coverage.analysis_export);
+    agent.mon.broadcaster.connect(logger.analysis_export);
 endfunction
 ```
 
@@ -308,17 +308,27 @@ endtask
 ```systemverilog
 // ✅ DO: Use FIFO-based scoreboard for ordered protocols (APB, simple AHB)
 class ordered_scoreboard extends uvm_scoreboard;
+    `uvm_component_utils(ordered_scoreboard)
+
     uvm_tlm_analysis_fifo#(my_transaction) expected_fifo;
     uvm_tlm_analysis_fifo#(my_transaction) actual_fifo;
 
     int match_count;
     int mismatch_count;
 
+    function new(string name, uvm_component parent);
+        super.new(name, parent);
+        expected_fifo = new("expected_fifo", this);
+        actual_fifo = new("actual_fifo", this);
+    endfunction
+
     virtual task run_phase(uvm_phase phase);
         forever begin
             my_transaction exp, act;
-            expected_fifo.get(exp);
+            // This is the sole consumer. Keep the expectation visible while waiting.
+            expected_fifo.peek(exp);
             actual_fifo.get(act);
+            expected_fifo.get(exp);
 
             if (!exp.compare(act)) begin
                 `uvm_error("SCB", $sformatf(
@@ -332,6 +342,13 @@ class ordered_scoreboard extends uvm_scoreboard;
         end
     endtask
 
+    virtual function void check_phase(uvm_phase phase);
+        super.check_phase(phase);
+        if (expected_fifo.used() != 0 || actual_fifo.used() != 0)
+            `uvm_error("SCB", $sformatf("Unmatched transactions: %0d expected, %0d actual",
+                expected_fifo.used(), actual_fifo.used()))
+    endfunction
+
     virtual function void report_phase(uvm_phase phase);
         `uvm_info("SCB", $sformatf(
             "Scoreboard: %0d matches, %0d mismatches",
@@ -342,52 +359,82 @@ endclass
 
 ### Out-of-Order Comparison (Hash-Based)
 
+Use one FIFO per ID on each side. Different IDs may complete in any order.
+Within an ID, expected and actual transactions must correspond one-to-one in
+FIFO order. Either side may arrive first. If the same ID can reorder, use a
+key that uniquely identifies each outstanding transaction.
+
+Route predictions to `write_expected` and monitor observations to `write_actual`
+(TLM wiring omitted). Each transaction needs a known `int unsigned id` and a
+`compare()` implementation that checks the relevant payload. Both callbacks
+store handles, so publish a fresh, immutable transaction for each write.
+Producers that reuse objects must publish a snapshot with a deep copy of
+mutable nested fields.
+
 ```systemverilog
-// ✅ DO: Use associative array for out-of-order protocols (AXI, PCIe)
 class ooo_scoreboard extends uvm_scoreboard;
-    // Key: transaction ID
-    my_transaction expected_by_id[int unsigned];
-    my_transaction actual_by_id[int unsigned];
+    `uvm_component_utils(ooo_scoreboard)
+
+    protected my_transaction expected_by_id[int unsigned][$];
+    protected my_transaction actual_by_id[int unsigned][$];
+
+    function new(string name = "ooo_scoreboard", uvm_component parent = null);
+        super.new(name, parent);
+    endfunction
 
     virtual function void write_expected(my_transaction t);
-        expected_by_id[t.id] = t;
+        expected_by_id[t.id].push_back(t);
         try_match(t.id);
     endfunction
 
     virtual function void write_actual(my_transaction t);
-        actual_by_id[t.id] = t;
+        actual_by_id[t.id].push_back(t);
         try_match(t.id);
     endfunction
 
-    virtual function void try_match(int unsigned id);
-        if (expected_by_id.exists(id) && actual_by_id.exists(id)) begin
-            if (!expected_by_id[id].compare(actual_by_id[id]))
-                `uvm_error("SCB", $sformatf("Mismatch for ID %0d", id))
-            expected_by_id.delete(id);
-            actual_by_id.delete(id);
-        end
+    protected function void try_match(int unsigned id);
+        my_transaction exp, act;
+        if (!expected_by_id.exists(id) || !actual_by_id.exists(id)) return;
+
+        // Each write adds one item, so it can complete at most one pair.
+        exp = expected_by_id[id].pop_front();
+        act = actual_by_id[id].pop_front();
+        if (expected_by_id[id].size() == 0) expected_by_id.delete(id);
+        if (actual_by_id[id].size() == 0) actual_by_id.delete(id);
+        if (!exp.compare(act))
+            `uvm_error("SCB", $sformatf("Mismatch for ID %0d: expected %s, got %s",
+                id, exp.convert2string(), act.convert2string()))
+    endfunction
+
+    virtual function void check_phase(uvm_phase phase);
+        super.check_phase(phase);
+        foreach (expected_by_id[id, i])
+            `uvm_error("SCB", $sformatf("Missing response for ID %0d: expected %s",
+                id, expected_by_id[id][i].convert2string()))
+        foreach (actual_by_id[id, i])
+            `uvm_error("SCB", $sformatf("Unexpected response for ID %0d: got %s",
+                id, actual_by_id[id][i].convert2string()))
     endfunction
 endclass
 ```
 
 ### End-of-Test Drain
 
-```systemverilog
-// ✅ DO: Check for remaining transactions at end of test
-virtual function void check_phase(uvm_phase phase);
-    super.check_phase(phase);
-    if (expected_by_id.size() > 0)
-        `uvm_error("SCB", $sformatf(
-            "%0d expected transactions not received", expected_by_id.size()))
-    if (actual_by_id.size() > 0)
-        `uvm_error("SCB", $sformatf(
-            "%0d unexpected transactions received", actual_by_id.size()))
-endfunction
-```
+Let both producers finish and allow outstanding responses to arrive within a
+bounded timeout before ending the run phase. The scoreboard's `check_phase`
+reports leftovers on both sides. It cannot wait for more traffic. Check
+expected activity separately, since two empty streams can also mean no traffic.
 
 ## Reset Handling Pattern
 
 ### Reset-Aware Driver
+
+The skeleton below assumes an initial reset assertion and release. Before
+allowing mid-transaction reset, define who retires an outstanding sequence
+item, how signals return to idle, and how the monitor and scoreboard discard
+or retain work. Killing a blocked drive task between `get_next_item` and
+`item_done` can strand the sequencer. Test that a new transfer completes
+after reset.
 
 **Pattern:** Use `run()` task (not `run_phase`) with `forever begin...end` loop. Reset detection uses `fork...join_any` with `disable fork`. Signal cleanup lives in interface's `reset_driver_signal()` task.
 
@@ -524,6 +571,10 @@ endtask
 // ✅ DO: Raise/drop ONLY in top-level virtual sequence
 class my_virtual_sequence extends uvm_sequence;
     virtual task body();
+        // The caller sets vseq.set_starting_phase(phase) before vseq.start(...).
+        uvm_phase phase = get_starting_phase();
+        if (phase == null)
+            `uvm_fatal("NOPHASE", "Top-level virtual sequence requires a starting phase")
         phase.raise_objection(this, "Test start");
         `uvm_info("VSEQ", "Starting coordinated stimulus", UVM_MEDIUM)
 
@@ -559,44 +610,19 @@ class my_driver extends uvm_driver#(my_transaction);
 endclass
 ```
 
-### Timeout Policy
+### Timeout and drain
+
+Set a simulation timeout in the test according to the project budget. A
+watchdog must not keep the run phase alive after the test has finished.
 
 ```systemverilog
-// ✅ DO: Set reasonable objection timeout in test
-class my_test extends uvm_test;
-    virtual function void phase_started(uvm_phase phase);
-        if (phase.is(uvm_run_phase::get())) begin
-            phase.raise_objection(this);
-            fork
-                begin
-                    #10us;  // Test timeout
-                    `uvm_fatal("TIMEOUT", "Test timed out")
-                end
-            join_none
-        end
-    endfunction
-endclass
+// Inside the test's build_phase, with the project's time units.
+uvm_root::get().set_timeout(10us);
 ```
 
-### Drain Time
-
-```systemverilog
-// ✅ DO: Allow pending transactions to complete before ending test
-class my_test extends uvm_test;
-    virtual function void phase_ready_to_end(uvm_phase phase);
-        if (phase.is(uvm_run_phase::get())) begin
-            // Don't end immediately — wait for scoreboard to drain
-            phase.raise_objection(this, "Draining scoreboard");
-            fork
-                begin
-                    #100ns;  // Drain time
-                    phase.drop_objection(this, "Drain complete");
-                end
-            join_none
-        end
-    endfunction
-endclass
-```
+Keep the top-level objection until stimulus is complete and the expected
+responses have been checked. Bound the wait and report missing transactions
+on timeout. A fixed delay alone cannot establish that the scoreboard drained.
 
 ## Callback Pattern
 
@@ -674,6 +700,10 @@ class my_agent extends uvm_agent;
 
     uvm_analysis_port#(my_transaction) ap;
 
+    function new(string name, uvm_component parent);
+        super.new(name, parent);
+    endfunction
+
     // ✅ DO: Provide get_sequencer() for sqr_pool integration
     virtual function uvm_sequencer_base get_sequencer();
         return sqr;
@@ -685,14 +715,19 @@ class my_agent extends uvm_agent;
         // Config injected by parent — verify it exists
         if (cfg == null)
             `uvm_fatal("NOCFG", "Config not injected by parent")
+        if (!uvm_config_db#(virtual my_if)::get(this, "", "vif", cfg.vif))
+            `uvm_fatal("NOVIF", "Missing virtual interface")
 
-        // Always create monitor
+        // Expose the monitor port before the parent's connect_phase.
         mon = my_monitor::type_id::create("mon", this);
+        mon.cfg = cfg;
+        ap = mon.broadcaster;
 
         // Create active components only if active
         if (cfg.is_active == UVM_ACTIVE) begin
             sqr = my_sequencer::type_id::create("sqr", this);
             drv = my_driver::type_id::create("drv", this);
+            drv.cfg = cfg;
         end
 
         // Create coverage if enabled
@@ -703,16 +738,13 @@ class my_agent extends uvm_agent;
     virtual function void connect_phase(uvm_phase phase);
         super.connect_phase(phase);
 
-        // Analysis port from monitor
-        ap = mon.ap;
-
         // Connect driver to sequencer (active mode only)
         if (cfg.is_active == UVM_ACTIVE)
             drv.seq_item_port.connect(sqr.seq_item_export);
 
         // Connect monitor to coverage
         if (cfg.has_coverage)
-            mon.ap.connect(cov.analysis_export);
+            mon.broadcaster.connect(cov.analysis_export);
     endfunction
 endclass
 ```

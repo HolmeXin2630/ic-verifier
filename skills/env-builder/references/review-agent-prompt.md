@@ -7,10 +7,8 @@ When the implementation is complete, spawn a review sub-agent using the Agent to
 The main agent must fill in these variables before passing the prompt to the sub-agent:
 
 - `{file_list}` — actual file paths to review
-- `{knowledge_dir}` — absolute path to the knowledge directory
-  - Dev: `<project_root>/knowledge/`
-  - Installed: `<skill_dir>/knowledge/`
-- `{skill_dir}` — absolute path to this skill's directory
+- `{knowledge_dir}` — absolute path to the `knowledge/` directory beside `SKILL.md`
+- `{template_dir}` — absolute path to the actual generator template, or `N/A` for hand-written code
 
 ## How to Call
 
@@ -39,10 +37,11 @@ Fill in all `{...}` variables, then pass as the Agent prompt:
 - {knowledge_dir}/coding-standards.md — 命名、风格规范
 - {knowledge_dir}/uvc-construction.md — UVC/agent/driver/monitor 模式
 - {knowledge_dir}/design-patterns.md — factory、config_db、TLM、reset 模式
+- {knowledge_dir}/assertion-verification.md — 涉及断言时检查正反例和实际触发记录
 
-### 2. uvc_gen 框架模板（UVC 组件必查）
-如果审阅的是 UVC/VIP 组件（包含 agent、driver、monitor、transaction 等），必须同时读取 uvc_gen 模板作为参考框架：
-{skill_dir}/tools/uvc_gen/templates/default/xxx_uvc/
+### 2. 生成模板
+实际使用的模板目录为 {template_dir}。手写项目标为 N/A，跳过模板对比。
+若项目要求模板对照而无法取得原模板，报告该项 blocked，不得用其他模式的模板替代。
 
 将生成的代码与模板逐文件对比，检查：
 - 文件结构是否完整（模板要求的文件是否都有）
@@ -54,16 +53,16 @@ Fill in all `{...}` variables, then pass as the Agent prompt:
 - 哪些是模板占位符（tmp_data、IDLE/PARA）需要被替换为实际协议实现
 
 ## 审阅要求
-1. 逐文件审阅，对照 knowledge 规范 + uvc_gen 模板
+1. 逐文件审阅，对照项目约定、knowledge 规范和适用的模板
 2. 检查：UVM phase 用法、factory 注册、config_db 使用、TLM 连接、reset 处理、命名规范
-3. 对 UVC 组件：检查协议实现是否完整替换了模板占位符
+3. 对生成的 UVC 组件检查协议实现是否完整替换了模板占位符
 4. 识别 blocking correctness issues 和 methodology issues
 
 ## 输出格式
 按 review-framework.md 的格式输出：
 - Verdict: pass / pass-with-nits / changes-required / blocked
 - Findings: 每条包含 Location、Issue、Why it matters、Fix、Blocking(yes/no)
-- 如果是 UVC 审阅，额外输出：模板对照检查表（哪些符合模板、哪些偏离、偏离是否合理）
+- 如果使用了生成模板，额外输出模板对照检查表（哪些符合模板、哪些偏离、偏离是否合理）
 
 只报告 findings，不要修改任何文件。
 ```

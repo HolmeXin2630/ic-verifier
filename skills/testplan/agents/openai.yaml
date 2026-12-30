@@ -1,0 +1,3 @@
+interface:
+  display_name: "IC Testplan"
+  short_description: "Draft and review IC testplans for UT and IP integration"

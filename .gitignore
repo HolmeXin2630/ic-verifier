@@ -1,8 +1,13 @@
 # Cloned dependencies
 tools/
+node_modules/
+/.deps/
+obj_dir/
 
-# Local Claude Code config
+# Local agent configuration and installations
 .claude/
+/.agents/
+/.codex/
 
 # Development docs (internal plans/specs, not needed at runtime)
 docs/

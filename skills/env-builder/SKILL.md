@@ -32,22 +32,31 @@ Disambiguation:
 
 ## Knowledge
 
-Shared knowledge files live in the project root `knowledge/` directory (External Reference, shared across skills). When reading knowledge files or spawning sub-agents that need them, resolve the path:
+Use the directory containing this `SKILL.md` as `{skill_dir}` in both a checkout
+and an installation. Resolve `references/` and `knowledge/` relative to it.
+Pass the absolute path `{skill_dir}/knowledge` as `{knowledge_dir}` to reviewers.
+The project root is the user's verification project, where build commands run.
 
-- **Dev environment:** `<project_root>/knowledge/`
-- **Installed environment:** `<skill_dir>/knowledge/`
-
-Use `{knowledge_dir}` in templates and sub-agent prompts — fill in the correct absolute path based on the current environment.
+Read the relevant guides before implementing a component. Use
+[UVC construction](knowledge/uvc-construction.md) for structure,
+[design patterns](knowledge/design-patterns.md) for data flow and matching,
+[coding standards](knowledge/coding-standards.md) for SV/UVM conventions,
+[assertion verification](knowledge/assertion-verification.md) for checker tests,
+and the [review framework](knowledge/review-framework.md) for findings.
+If a required guide is missing, stop that step and report the missing path.
 
 ## Project Configuration
 
-On first use, check for `.ic-verifier.yml` in the project root. If missing, ask the user for simulator and build commands, then save it:
+For build and simulation tasks, check for `.ic-verifier.yml` in the project root.
+If missing, ask the user for simulator and build commands, then save it.
+Static reviews can run without a simulator configuration.
 
 ```yaml
 simulator: vcs              # vcs / xcelium / questa / other
 compile_cmd: ""
 elaborate_cmd: ""
 sim_cmd: ""
+lint_cmd: ""
 regression_cmd: ""
 work_dir: "sim"
 ```

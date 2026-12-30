@@ -1,0 +1,27 @@
+name: Skill regression
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+      - uses: veryl-lang/setup-verilator@76aba8a3059d050453f35d4589e623ef60309089 # v2
+        with:
+          version: '5.052'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: accellera-official/uvm-core
+          ref: 78c06547a2a0a29b3dc9dcafae62b75b2ff61544 # 2020.3.1
+          path: .deps/uvm
+          persist-credentials: false
+      - run: make test UVM_HOME="$GITHUB_WORKSPACE/.deps/uvm"

@@ -122,34 +122,29 @@ end
 
 ### Interface Access in UVM
 
+The UVC examples in this skill use clocking blocks for synchronous signals
+and a full virtual interface without modports. Follow the consuming project's
+interface policy when it has one. Modports describe access and direction.
+Clocking blocks specify sampling and driving timing. Check both the protocol
+timing and actual ownership of each signal.
+
 ```systemverilog
-// ❌ DON'T: Use modport in interface or UVM classes
-interface my_if;
-    modport master (...);  // WRONG — modport in interface
+interface my_if(input logic clk);
+    logic [31:0] data;
+    clocking cb_drv @(posedge clk);
+        default output #0;
+        output data;
+    endclocking
+    clocking cb_mon @(posedge clk);
+        default input #1step;
+        input data;
+    endclocking
 endinterface
-
-class my_driver extends uvm_driver;
-    virtual my_if.master vif;  // WRONG — modport in UVM class
-endclass
-
-// ✅ DO: Use clocking block only
-interface my_if;
-    clocking master_cb (...);   // Correct — clocking block
-    clocking monitor_cb (...);  // Correct — clocking block
-endinterface
-
-class my_driver extends uvm_driver;
-    virtual my_if vif;           // Correct — no modport
-    vif.master_cb.data <= 32'h1; // Correct — uses clocking block
-endclass
 ```
 
-**Rule: 整个验证环境中禁止出现 modport，只能使用 clocking block。**
-
-- Clocking block 提供时序同步（input/output skew），modport 不提供
-- Clocking block 保证信号采样和驱动在正确的时钟沿，避免竞争
-- Modport 仅用于 RTL 模块之间的接口约束，验证环境中不需要
-- Interface 定义中只声明 clocking block，不声明 modport
+For this example, the driver waits for `@(vif.cb_drv)` before assigning
+`vif.cb_drv.data <= value;`. The monitor reads `vif.cb_mon.data` at
+`@(vif.cb_mon)`. Choose skews for the actual interface.
 
 ### Loop Idioms
 
@@ -318,6 +313,10 @@ endfunction
 // ✅ DO: Raise/drop objection ONLY in top-level virtual sequence
 class my_virtual_sequence extends uvm_sequence;
     virtual task body();
+        // The caller sets vseq.set_starting_phase(phase) before vseq.start(...).
+        uvm_phase phase = get_starting_phase();
+        if (phase == null)
+            `uvm_fatal("NOPHASE", "Top-level virtual sequence requires a starting phase")
         phase.raise_objection(this, "Test start");
 
         fork
@@ -466,14 +465,22 @@ my_driver::type_id::set_type_override(slow_driver::get_type());
 
 ## Assertion and Checker Style
 
+For APB with `PREADY`, a new SETUP may change `PADDR`. Check the next cycle
+after SETUP and after each waiting ACCESS (`PREADY=0`). This keeps the address
+stable through the completing ACCESS, including back-to-back transfers.
+See [Arm IHI 0024E §4.1](https://documentation-service.arm.com/static/63fe2c1356ea36189d4e79f3#page=34).
+
 ```systemverilog
 // ✅ DO: Use concurrent assertions for protocol checks
 property apb_stable_addr;
-    @(posedge clk) psel && !penable |-> $stable(paddr);
+    @(posedge clk) disable iff (!rst_n)
+        (psel && (!penable || !pready)) |=> (psel && penable && $stable(paddr));
 endproperty
 assert property (apb_stable_addr)
-    else `uvm_error("APB_CHK", "Address changed during access phase")
+    else `uvm_error("APB_CHK", "Expected ACCESS with unchanged PADDR")
+```
 
+```systemverilog
 // ✅ DO: Use immediate assertions for precondition checks
 task drive_item(my_transaction item);
     assert (item != null) else `uvm_fatal("NULL", "Null transaction")

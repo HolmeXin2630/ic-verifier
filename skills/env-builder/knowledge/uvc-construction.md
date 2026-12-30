@@ -4,7 +4,7 @@
 
 A UVC (UVM Verification Component) is a self-contained, reusable verification unit for a specific protocol or interface.
 
-**Canonical template:** [uvc_gen/templates](https://github.com/HolmeXin2630/uvc_gen/tree/master/templates/default)
+**Canonical template:** [uvc_gen/templates](https://github.com/HolmeXin2630/uvc_gen/tree/main/templates/default)
 
 ## uvc_gen Integration
 
@@ -50,7 +50,7 @@ Not every UVC needs all components. Pick what you need based on scope:
 
 ### Master/Slave Variant
 
-For protocols with master and slave roles (AXI, AHB), use [uvc_gen_mstslv template](https://github.com/HolmeXin2630/uvc_gen/tree/master/templates/default/xxx_uvc_mstslv) — separate agent/driver/monitor/sequencer per role.
+For protocols with master and slave roles (AXI, AHB), use [uvc_gen_mstslv template](https://github.com/HolmeXin2630/uvc_gen/tree/main/templates/default/xxx_uvc_mstslv) — separate agent/driver/monitor/sequencer per role.
 
 ### TLM Topology
 
@@ -86,16 +86,23 @@ For protocols with master and slave roles (AXI, AHB), use [uvc_gen_mstslv templa
 | Use case      | Generating stimulus         | Monitoring/asserting only    |
 
 ```systemverilog
-// ✅ DO: Use config to control active/passive
+// The parent assigns a separate my_config to each agent before build_phase.
 virtual function void build_phase(uvm_phase phase);
     super.build_phase(phase);
 
+    if (cfg == null)
+        `uvm_fatal("NOCFG", "Config not injected by parent")
+    if (!uvm_config_db#(virtual my_if)::get(this, "", "vif", cfg.vif))
+        `uvm_fatal("NOVIF", "Missing virtual interface")
+
     // Always create monitor
     mon = my_monitor::type_id::create("mon", this);
+    mon.cfg = cfg;
 
     if (cfg.is_active == UVM_ACTIVE) begin
         sqr = my_sequencer::type_id::create("sqr", this);
         drv = my_driver::type_id::create("drv", this);
+        drv.cfg = cfg;
     end
 
     if (cfg.has_coverage)
@@ -120,7 +127,7 @@ class my_transaction extends uvm_sequence_item;
     bit                       slverr;   // Slave error
 
     // ── Metadata (not part of protocol) ────────────────────
-    int unsigned              delay;    // Inter-transaction delay
+    rand int unsigned         delay;    // Inter-transaction delay
 
     // ── Factory Registration ───────────────────────────────
     `uvm_object_utils_begin(my_transaction)
@@ -203,7 +210,7 @@ endclass
 
 ### Standard Structure
 
-Reference: [uvc_gen driver template](https://github.com/HolmeXin2630/uvc_gen/blob/master/templates/default/xxx_uvc/xxx_driver.sv)
+Reference: [uvc_gen driver template](https://github.com/HolmeXin2630/uvc_gen/blob/main/templates/default/xxx_uvc/xxx_driver.sv)
 
 ```systemverilog
 class my_driver extends uvm_driver#(my_transaction);
@@ -316,7 +323,7 @@ endtask
 
 ### Standard Structure
 
-Reference: [uvc_gen monitor template](https://github.com/HolmeXin2630/uvc_gen/blob/master/templates/default/xxx_uvc/xxx_monitor.sv)
+Reference: [uvc_gen monitor template](https://github.com/HolmeXin2630/uvc_gen/blob/main/templates/default/xxx_uvc/xxx_monitor.sv)
 
 ```systemverilog
 class my_monitor extends uvm_monitor;
@@ -414,7 +421,7 @@ endtask
 
 **Do NOT use virtual_sequencer.** Use sqr_pool pattern instead.
 
-See `~/.claude/skills/ic-verifier/knowledge/design-patterns.md` → "Virtual Sequence Pattern (Sequencer Pool)" for full details.
+See [Virtual Sequence Pattern (Sequencer Pool)](design-patterns.md#virtual-sequence-pattern-sequencer-pool) for full details.
 
 Summary:
 1. Agent implements `get_sequencer()` to return its sequencer handle
@@ -451,6 +458,10 @@ class my_directed_sequence extends my_base_sequence;
     rand bit [31:0] target_addr;
     rand bit [31:0] target_data;
 
+    function new(string name = "my_directed_sequence");
+        super.new(name);
+    endfunction
+
     virtual task body();
         my_transaction item;
         `uvm_do_with(item, {
@@ -469,6 +480,10 @@ class my_random_sequence extends my_base_sequence;
 
     int unsigned num_transactions = 100;
 
+    function new(string name = "my_random_sequence");
+        super.new(name);
+    endfunction
+
     virtual task body();
         for (int i = 0; i < num_transactions; i++) begin
             my_transaction item;
@@ -480,22 +495,24 @@ endclass
 
 ### Error Injection Sequence
 
+For a target that requires word alignment, deliberately violate the transaction's
+`c_aligned` constraint. Define the expected response from the target specification.
+
 ```systemverilog
 class my_error_sequence extends my_base_sequence;
     `uvm_object_utils(my_error_sequence)
 
-    rand int unsigned error_rate;  // 0-100 percent
-
-    constraint c_error_rate {
-        error_rate inside {[10:30]};
-    }
+    function new(string name = "my_error_sequence");
+        super.new(name);
+    endfunction
 
     virtual task body();
-        my_transaction item;
-        // Disable normal constraints for error injection
-        item = my_transaction::type_id::create("item");
-        item.c_normal.constraint_mode(0);
-        // ... randomize with error-specific constraints ...
+        my_transaction item = my_transaction::type_id::create("item");
+        item.c_aligned.constraint_mode(0);
+        start_item(item);
+        if (!item.randomize() with { addr[1:0] != 2'b00; })
+            `uvm_fatal("RAND", "Could not generate an unaligned access")
+        finish_item(item);
     endtask
 endclass
 ```
@@ -516,6 +533,8 @@ endclass
 ```systemverilog
 class my_config extends uvm_object;
     `uvm_object_utils(my_config)
+
+    virtual my_if vif;
 
     // ── Agent Behavior ─────────────────────────────────────
     uvm_active_passive_enum is_active = UVM_ACTIVE;
@@ -582,8 +601,9 @@ class my_coverage extends uvm_subscriber#(my_transaction);
             bins write = {APB_WRITE};
         }
 
-        cp_addr_range: coverpoint item.addr[31:12] {
-            bins low  = {[0:32'h000F_FFFF]};
+        // This example uses a 32-bit APB byte address (ADDR_WIDTH = 32).
+        cp_addr_range: coverpoint item.addr {
+            bins low  = {[32'h0000_0000:32'h000F_FFFF]};
             bins mid  = {[32'h0010_0000:32'h00FF_FFFF]};
             bins high = {[32'h0100_0000:32'hFFFF_FFFF]};
         }
@@ -617,13 +637,15 @@ virtual function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
     // Connect monitor → coverage
     if (cfg.has_coverage)
-        mon.ap.connect(cov.analysis_export);
+        mon.broadcaster.connect(cov.analysis_export);
 endfunction
 ```
 
 ## UVC Packaging
 
 ### Package File Structure
+
+Compile the interface `my_if` and the shared package `my_common_pkg` before `my_uvc_pkg`.
 
 ```systemverilog
 package my_uvc_pkg;
@@ -635,63 +657,55 @@ package my_uvc_pkg;
     import my_common_pkg::*;
 
     // ── Includes (order matters!) ──────────────────────────
-    // 1. Transaction (no dependencies)
+    // 1. Transaction
     `include "my_transaction.sv"
 
-    // 2. Config (no dependencies beyond transaction)
+    // 2. Config (references my_if)
     `include "my_config.sv"
 
-    // 3. Sequences (depend on transaction)
-    `include "my_sequence.sv"
+    // 3. Sequencer (depends on transaction)
+    `include "my_sequencer.sv"
 
     // 4. Driver (depends on transaction, config)
     `include "my_driver.sv"
 
-    // 5. Monitor (depends on transaction)
+    // 5. Monitor (depends on transaction, config)
     `include "my_monitor.sv"
 
     // 6. Coverage (depends on transaction)
     `include "my_coverage.sv"
 
-    // 7. Sequencer (depends on transaction)
-    `include "my_sequencer.sv"
-
-    // 8. Agent (depends on all above)
+    // 7. Agent (depends on all above)
     `include "my_agent.sv"
+
+    // 8. Sequences (depend on transaction, sequencer)
+    `include "my_sequence.sv"
 
 endpackage
 ```
 
-### Parameterized UVC Package
+### Multiple Widths in One Package
+
+SystemVerilog packages have no parameter port list. Parameterize the transaction class and give each specialization a type name. This standalone example supports two bus widths in the same simulation.
 
 ```systemverilog
-// ✅ DO: Use package-level parameters for structural configuration
-package my_uvc_pkg#(
-    int ADDR_WIDTH = 32,
-    int DATA_WIDTH = 32
-);
+package width_example_pkg;
+    class my_transaction #(
+        int unsigned ADDR_WIDTH = 32,
+        int unsigned DATA_WIDTH = 32
+    );
+        bit [ADDR_WIDTH-1:0] addr;
+        bit [DATA_WIDTH-1:0] data;
+    endclass
 
-    import uvm_pkg::*;
-    `include "uvm_macros.svh"
-
-    // Use parameters in transaction/agent classes
-    typedef class my_transaction;
-    typedef class my_agent;
-
-    `include "my_transaction.sv"
-    // ...
-
+    typedef my_transaction#(16, 32) txn16_32_t;
+    typedef my_transaction#(32, 64) txn32_64_t;
 endpackage
 ```
 
 ### Include Ordering Rules
 
-1. **Transaction first** — no UVM component dependencies
-2. **Config second** — may reference transaction types
-3. **Sequencer third** — depends on transaction
-4. **Driver fourth** — depends on transaction, config
-5. **Monitor fifth** — depends on transaction
-6. **Agent sixth** — depends on driver, monitor, sequencer, config
-7. **Sequences** — depends on transaction, sequencer
-8. **Environment** — depends on agent, config
-9. **Coverage, Scoreboard, Ref Model** — depends on transaction
+1. Include transaction and config before the components that use them.
+2. Include sequencer, driver, monitor and coverage before the agent that creates them.
+3. Include sequences after the sequencer and transaction types they reference.
+4. Include the scoreboard and reference model before any environment that creates them. Include the environment after its agents and config.
