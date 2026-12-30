@@ -8,7 +8,8 @@
 | 提取要求 | [从条款和行为模型独立推导](skills/testplan/references/method.md#1-建立要求清单独立重建一次行为) | 可追溯要求、图表与正文的差异、缺失或冲突项 |
 | 选择颗粒度 | [按判据拆合](skills/testplan/references/method.md#2-按判据拆点按参数合并) | 每点的独立判据、例外和最小反例 |
 | 规划场景 | [等价类、边界和风险交叉](skills/testplan/references/method.md#3-从错误推场景控制交叉规模) | 必需组合、可复用激励和未验证风险 |
-| 检验有效性 | [构造漏检和误判轨迹](skills/testplan/references/method.md#4-让检查有机会失败) | 观察位置、配对方式、激活条件与满足条件 |
+| 组织用例 | [从使用路径复核场景组合](skills/testplan/references/method.md#4-从使用路径复核场景组合) | 初态、并行调度、关键窗口、结束检查和复用场景 |
+| 检验有效性 | [构造漏检和误判轨迹](skills/testplan/references/method.md#5-让检查有机会失败) | 观察位置、配对方式、激活条件与满足条件 |
 | 独立审查 | [按来源正查，按原计划反查](skills/testplan/references/review.md) | 分级发现、原 ID、反例、最小修订与复核办法 |
 
 ## 同一个功能，在不同验证层次如何取舍

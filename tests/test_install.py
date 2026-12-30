@@ -19,6 +19,19 @@ ENV_BUILDER_GUIDES = {
 
 
 class InstallationTest(unittest.TestCase):
+    def test_testplan_method_index(self):
+        """Keep the public guide in sync when numbered steps move."""
+        guide = (ROOT / "TESTPLAN-METHOD.md").read_text(encoding="utf-8")
+        method = Path("skills/testplan/references/method.md")
+        text = (ROOT / method).read_text(encoding="utf-8")
+        titles = re.findall(r"^## (\d+\. .+)$", text, re.MULTILINE)
+        self.assertTrue(titles)
+        # These headings use plain text, digits and Chinese punctuation.
+        fragments = [re.sub(r"[^\w -]", "", title.lower()).replace(" ", "-")
+                     for title in titles]
+        links = re.findall(r"\]\(" + re.escape(method.as_posix()) + r"#([^)]+)\)", guide)
+        self.assertEqual(links, fragments)
+
     def test_skill_references_resolve_inside_package(self):
         for skill in SKILLS:
             with self.subTest(skill=skill.name):
