@@ -51,9 +51,10 @@ npx skills add /path/to/ic-verifier --skill env-builder --agent codex --project
 /testplan review 只有 existing-plan.md，检查内部一致性和检错能力
 ```
 
-- **生成**会给出范围、规格去向、验证点、关联场景、检查方法、反例和缺口。复用 IP 和自研封装可分别选择深度，详见[验证责任与拆解方法](TESTPLAN-METHOD.md)。
+- **生成**会给出范围、规格去向、验证点、关联场景、检查方法、反例和缺口。复用 IP 和自研封装可分别选择深度，详见[验证责任与拆解方法](docs/testplan/TESTPLAN-METHOD.md)。
 - **审查**会从原始依据独立推导，再比对已有计划。只有计划时标明内部审查范围，无法核定规格完整性。
-- 默认不改原件，不需要 `.ic-verifier.yml`、仿真器或回归平台。见[可复现试用](tests/testplan/README.md)和[APB 教学示例](TESTPLAN-APB.md)。
+- 默认不改原件，不需要 `.ic-verifier.yml`、仿真器或回归平台。见[可复现试用](tests/testplan/README.md)和[APB 教学示例](docs/testplan/TESTPLAN-APB.md)。
+- 后续如何使用各项目的回归结果评估和补齐验证点，见[验证闭环设计草案](docs/testplan/TESTPLAN-DESIGN.md)。
 
 ### 使用 env-builder
 

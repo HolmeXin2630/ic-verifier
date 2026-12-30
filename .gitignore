@@ -9,8 +9,9 @@ obj_dir/
 /.agents/
 /.codex/
 
-# Development docs (internal plans/specs, not needed at runtime)
-docs/
+# Internal development docs. Keep the public Testplan guides tracked.
+/docs/*
+!/docs/testplan/
 
 # Backup files
 *.backup

@@ -1,6 +1,6 @@
 # IC Verifier 第二阶段设计草案
 
-[当前 Skill](skills/testplan/SKILL.md) 已支持从规格生成计划和独立审查已有计划。验证执行仍由项目负责。下文第 4–6 节对照报告、跨运行累计证据和补测的流程属于后续设计，未接入企业平台。关键术语见[术语表](GLOSSARY.md)。
+[当前 Skill](../../skills/testplan/SKILL.md) 已支持从规格生成计划和独立审查已有计划。验证执行仍由项目负责。下文第 4–6 节对照报告、跨运行累计证据和补测的流程属于后续设计，未接入企业平台。关键术语见[术语表](../../GLOSSARY.md)。
 
 从 Spec 起草或审查计划时，按[验证点拆解步骤](TESTPLAN-METHOD.md)确定判据、必需场景及复核方法。需要完整实例时，参照 [APB3 请求端 Testplan](TESTPLAN-APB.md)。以下正文说明这些计划如何同项目已有流程衔接。
 
@@ -108,7 +108,7 @@ assess(计划及范围, 已确认的关联, 证据快照) → 逐点评估表
 
 ## 6. 从一次回归推导下一步
 
-**本仓库的例子。** [APB 自测](tests/sv/apb.sv#L48)故意在三个采样点改变地址，逐拍检查应报次数。[Python 测试](tests/test_sv.py#L22)还要求进程成功且通过标记恰好出现一次。它证明了所测断言对这些激励的响应。这里没有请求端 DUT，也没有核对 UVM 报告标识。将这条记录关联至检查器自测即可。[记分板自测](tests/sv/scoreboard.sv)同理，故意丢失一笔事务是为了证明匹配器能发现遗漏。
+**本仓库的例子。** [APB 自测](../../tests/sv/apb.sv#L48)故意在三个采样点改变地址，逐拍检查应报次数。[Python 测试](../../tests/test_sv.py#L22)还要求进程成功且通过标记恰好出现一次。它证明了所测断言对这些激励的响应。这里没有请求端 DUT，也没有核对 UVM 报告标识。将这条记录关联至检查器自测即可。[记分板自测](../../tests/sv/scoreboard.sv)同理，故意丢失一笔事务是为了证明匹配器能发现遗漏。
 
 **下面是演示数据，未接入真实 DUT。** 假设当前基线为 B17，项目允许在该基线跨批次累计场景。R42 的 `apb_random` 通过，观察到无等待的读写各 20 笔，HOLD 的全部适用字段均有逐拍检查且无错。
 
@@ -129,10 +129,10 @@ assess(计划及范围, 已确认的关联, 证据快照) → 逐点评估表
 | 现有入口或动作 | 拟议变化 |
 |---|---|
 | `/testplan` | 已实现起草和独立审查，默认不覆盖原计划、不提交作业。后续可加入按变更选点和对照报告 |
-| [Full Flow](skills/env-builder/references/full-flow.md#L32) | 在 Verification Strategy 引用验证点 ID 和满足条件。实现计划保留文件与开发步骤，避免重写业务计划 |
-| [Light Flow](skills/env-builder/references/light-flow.md) 与 [Iteration Flow](skills/env-builder/references/iteration-flow.md) | 选出受影响点，交接原失败、修复后复测和受影响回归的依据。相同行为使用相同的满足条件 |
-| [Review](skills/env-builder/references/review-step.md) | 展示变更、原始依据、覆盖缺口和待核对项。评审结论与动态验证分别给出 |
-| [项目配置](skills/env-builder/SKILL.md#L48) | 保持现有字段兼容。规划和读报告不要求 `.ic-verifier.yml`。只有明确委托运行时才读取项目的执行约定 |
+| [Full Flow](../../skills/env-builder/references/full-flow.md#L32) | 在 Verification Strategy 引用验证点 ID 和满足条件。实现计划保留文件与开发步骤，避免重写业务计划 |
+| [Light Flow](../../skills/env-builder/references/light-flow.md) 与 [Iteration Flow](../../skills/env-builder/references/iteration-flow.md) | 选出受影响点，交接原失败、修复后复测和受影响回归的依据。相同行为使用相同的满足条件 |
+| [Review](../../skills/env-builder/references/review-step.md) | 展示变更、原始依据、覆盖缺口和待核对项。评审结论与动态验证分别给出 |
+| [项目配置](../../skills/env-builder/SKILL.md#L48) | 保持现有字段兼容。规划和读报告不要求 `.ic-verifier.yml`。只有明确委托运行时才读取项目的执行约定 |
 
 L0–L4 继续描述组件验证深度。通过 L2 冒烟不能自动满足全部功能点。仓库的 `make test` 用于维护技能自身，目标项目无须实现该命令。
 
@@ -141,7 +141,7 @@ L0–L4 继续描述组件验证深度。通过 L2 冒烟不能自动满足全�
 - 给一段规格和已有计划，能指出漏掉的要求、无依据的计划项、缺少检查逻辑的场景，并保留原文定位。计划尚无测试实现时仍可审查。
 - 用 [APB3 实例](TESTPLAN-APB.md)区分传错值与中途变化。将长等待从 8 改到 9 拍时验证点数保持不变。删掉第 04 笔应指出缺失的三因素组合和连续边。仅打断连续边时，单笔覆盖应保持不变。
 
-当前技能的行为验收见[试用材料和评判标准](tests/testplan/README.md)。下列检查留给后续的报告评估功能。
+当前技能的行为验收见[试用材料和评判标准](../../tests/testplan/README.md)。下列检查留给后续的报告评估功能。
 
 - 给两份不同列名的报告，映射到同一组事实后得到一致结论。重名用例没有明确对应关系时提示核对。
 - 给 R42、只有批次结果的 R43、补齐证据的 R43、重复导入的 R43，分别检查缺口、依据和累计次数。换成旧版本、换配置或缺分片时不能沿用整批通过结论。
